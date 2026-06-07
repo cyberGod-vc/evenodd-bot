@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Deriv Even/Odd Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060810; --bg2:#0b0f1c; --bg3:#0f1526; --card:#0c1020;
+  --border:#1a2240; --border2:#243060; --grn:#00e5a0; --red:#ff3d6b;
+  --ylw:#ffc93c; --blu:#3d8bff; --txt:#dce4f5; --muted:#5a6888;
+  --mono:'JetBrains Mono',monospace; --display:'Syne',sans-serif;
+}
+html,body{min-height:100vh;background:var(--bg);color:var(--txt);font-family:var(--mono);font-size:13px;line-height:1.5}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 20% 10%,rgba(0,229,160,0.04) 0%,transparent 70%),radial-gradient(ellipse 50% 30% at 80% 90%,rgba(61,139,255,0.04) 0%,transparent 70%);pointer-events:none;z-index:0;}
+.page{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:24px 16px 48px}
+
+.header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;margin-bottom:18px;background:var(--card);border:1px solid var(--border);border-radius:14px;position:relative;overflow:hidden;}
+.header::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--grn),transparent);opacity:0.4;}
+.logo-wrap{display:flex;align-items:center;gap:14px}
+.logo-hex{width:38px;height:38px;background:linear-gradient(135deg,var(--grn),var(--blu));clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;animation:hexPulse 3s ease-in-out infinite;}
+@keyframes hexPulse{0%,100%{opacity:1}50%{opacity:0.6}}
+.conn-badge{display:flex;align-items:center;gap:7px;padding:6px 16px;border-radius:100px;border:1px solid var(--border2);font-size:11px;color:var(--muted);background:rgba(255,255,255,.02);}
+.conn-badge.live{border-color:var(--grn);color:var(--grn);background:rgba(0,229,160,.06)}
+.conn-badge.trading-on{border-color:var(--ylw);color:var(--ylw);background:rgba(255,201,60,.06)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.g6{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:10px;color:var(--muted);margin-bottom:5px;letter-spacing:.6px;text-transform:uppercase}
+.field input,.field select{width:100%;padding:10px 13px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;color:var(--txt);font-family:var(--mono);font-size:13px;}
+.btn{width:100%;padding:11px 16px;border-radius:8px;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.6px;cursor:pointer;border:1px solid transparent;transition:all .18s;}
+.btn-connect{background:rgba(0,229,160,.08);border-color:var(--grn);color:var(--grn)}
+.btn-disconnect{background:rgba(255,61,107,.08);border-color:var(--red);color:var(--red)}
+.btn-even{background:rgba(0,229,160,.08);border-color:var(--grn);color:var(--grn)}
+.btn-odd{background:rgba(255,61,107,.08);border-color:var(--red);color:var(--red)}
+.btn-auto{background:rgba(255,201,60,.08);border-color:var(--ylw);color:var(--ylw)}
+.btn-stop{background:rgba(255,61,107,.08);border-color:var(--red);color:var(--red)}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 10px;text-align:center;}
+.metric-val{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.5px}
+.digit-row{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 16px;min-height:46px;align-items:center}
+.dbox{width:40px;height:40px;border-radius:8px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:16px;font-weight:700;background:rgba(255,255,255,.02);}
+.dbox.even{border-color:var(--grn);color:var(--grn);background:rgba(0,229,160,.07)}
+.dbox.odd{border-color:var(--red);color:var(--red);background:rgba(255,61,107,.07)}
+.sbar{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.sbar-track{flex:1;height:5px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden}
+.sbar-fill{height:100%;border-radius:3px;transition:width .5s ease}
+.fill-grn{background:var(--grn)}.fill-red{background:var(--red)}
+.log-body{height:160px;overflow-y:auto;font-size:11px;background:#04060e;border-radius:7px;padding:10px 12px;border:1px solid var(--border);}
+.le{padding:1px 0;line-height:1.8}.lt{color:var(--muted);margin-right:8px;font-size:10px}
+.lok{color:var(--grn)}.lerr{color:var(--red)}.linf{color:var(--ylw)}.lneu{color:var(--txt)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="logo-wrap">
+      <div class="logo-hex"><svg viewBox="0 0 24 24"><path d="M3 3h18v2H3zm0 8h18v2H3zm0 8h18v2H3z"/></svg></div>
+      <div>
+        <div class="logo-title">DERIV<span>BOT</span> <span style="font-size:12px;font-weight:400;color:var(--muted)">// EVEN · ODD</span></div>
+        <div class="logo-sub">Last-digit signal analyzer · Auto trader</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center">
+      <button id="theme-toggle" style="background:none;border:1px solid var(--border);color:var(--muted);padding:6px 10px;border-radius:6px;font-size:11px;cursor:pointer">🌙</button>
+      <div class="conn-badge" id="conn-badge"><div class="badge-dot"></div><span id="conn-text">OFFLINE</span></div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-hd"><span class="card-hd-icon">🔑</span> OAuth Login</div>
+      <button class="btn btn-connect" id="login-btn">🔑 Login with Deriv</button>
+      <button class="btn btn-disconnect" id="logout-btn" style="display:none;margin-top:8px">✕ Logout</button>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span class="card-hd-icon">⚙️</span> Trade Settings</div>
+      <div class="field"><label>Stake (USD)</label><input type="number" id="stake" value="1.00" min="0.35" step="0.01"></div>
+      <div class="field"><label>Duration (ticks)</label>
+        <select id="duration">
+          <option value="5" selected>5 ticks</option>
+          <option value="3">3 ticks</option>
+          <option value="1">1 tick</option>
+        </select>
+      </div>
+      <div class="field"><label>Signal Threshold (%)</label><input type="number" id="threshold" value="60" min="51" max="90"></div>
+    </div>
+  </div>
+
+  <div class="g6">
+    <div class="metric"><div class="metric-val clr-blu" id="m-bal">—</div><div class="metric-lbl">Balance</div></div>
+    <div class="metric"><div class="metric-val clr-grn" id="m-wins">0</div><div class="metric-lbl">Wins</div></div>
+    <div class="metric"><div class="metric-val clr-red" id="m-losses">0</div><div class="metric-lbl">Losses</div></div>
+    <div class="metric"><div class="metric-val" id="m-pnl">0.00</div><div class="metric-lbl">P&amp;L $</div></div>
+    <div class="metric"><div class="metric-val clr-ylw" id="m-streak">—</div><div class="metric-lbl">Streak</div></div>
+    <div class="metric"><div class="metric-val" id="m-total">0</div><div class="metric-lbl">Trades</div></div>
+  </div>
+
+  <div class="signal-card">
+    <div class="card-hd">📡 Last-Digit Signal (last 10 ticks)</div>
+    <div class="digit-row" id="digit-row"><span style="color:var(--muted)">Waiting for market data...</span></div>
+    <div class="sbar"><span class="sbar-lbl">EVEN</span><div class="sbar-track"><div class="sbar-fill fill-grn" id="bar-even" style="width:0%"></div></div><span class="sbar-pct" id="pct-even">0%</span></div>
+    <div class="sbar"><span class="sbar-lbl">ODD</span><div class="sbar-track"><div class="sbar-fill fill-red" id="bar-odd" style="width:0%"></div></div><span class="sbar-pct" id="pct-odd">0%</span></div>
+    <div class="sig-rec" id="sig-rec">Login with Deriv to begin</div>
+  </div>
+
+  <div class="trade-card">
+    <div class="card-hd">🎯 Trade Controls</div>
+    <div class="btn-row">
+      <button class="btn btn-even" id="btn-even" disabled>▲ Buy EVEN</button>
+      <button class="btn btn-odd" id="btn-odd" disabled>▼ Buy ODD</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-auto" id="btn-auto-start" disabled>▶️ Start Auto-Trade</button>
+      <button class="btn btn-stop" id="btn-auto-stop" disabled>■ Stop Auto</button>
+    </div>
+    <div class="auto-status" id="auto-status">Auto-trade: OFF</div>
+  </div>
+
+  <div class="log-card">
+    <div class="card-hd" style="justify-content:space-between">
+      <span>📟 Activity Log</span>
+      <button onclick="clearLog()" style="background:none;border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:4px;font-size:10px;cursor:pointer">CLEAR</button>
+    </div>
+    <div class="log-body" id="log-body"></div>
+  </div>
+</div>
+
+<script>
+const CLIENT_ID = "33tX4o1LlVB7SfWat42Bw";
+const REDIRECT_URI = "https://evenodd-bot.netlify.app/callback";
+
+let accessToken = null;
+let ws = null;
+let connected = false;
+let autoTrading = false;
+let tradeActive = false;
+let reqId = 1;
+let digits = [];
+let wins = 0, losses = 0, pnl = 0, streak = 0, streakType = null, totalTrades = 0;
+
+function now() { return new Date().toTimeString().slice(0,8); }
+
+function log(msg, cls = 'lneu') {
+  const lb = document.getElementById('log-body');
+  if (!lb) return;
+  const d = document.createElement('div');
+  d.className = 'le';
+  d.innerHTML = `<span class="lt">${now()}</span><span class="${cls}">${msg}</span>`;
+  lb.insertBefore(d, lb.firstChild);
+  if (lb.children.length > 150) lb.removeChild(lb.lastChild);
+}
+
+window.clearLog = function() {
+  const lb = document.getElementById('log-body');
+  if (lb) lb.innerHTML = '';
+};
+
+function playSound(type) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    if (type === 'win') { osc.frequency.value = 800; gain.gain.value = 0.3; }
+    else if (type === 'loss') { osc.frequency.value = 450; gain.gain.value = 0.25; }
+    else { osc.frequency.value = 650; gain.gain.value = 0.2; }
+    osc.start(); setTimeout(()=>osc.stop(), type==='win'?300: type==='loss'?600:100);
+  } catch(e){}
+}
+
+function setConnBadge(state) {
+  const badge = document.getElementById('conn-badge');
+  const text = document.getElementById('conn-text');
+  badge.className = 'conn-badge';
+  if (state === 'live') { badge.classList.add('live'); text.textContent = 'LIVE'; }
+  else if (state === 'trading') { badge.classList.add('trading-on'); text.textContent = 'AUTO-TRADING'; }
+  else text.textContent = 'OFFLINE';
+}
+
+function setButtons(enabled) {
+  document.getElementById('btn-even').disabled = !enabled;
+  document.getElementById('btn-odd').disabled = !enabled;
+  document.getElementById('btn-auto-start').disabled = !enabled;
+}
+
+// PKCE Helpers
+async function generateCodeVerifier() {
+  const array = new Uint8Array(64);
+  crypto.getRandomValues(array);
+  return Array.from(array, dec => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.charAt(dec % 66)).join('');
+}
+
+async function generateCodeChallenge(verifier) {
+  const data = new TextEncoder().encode(verifier);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// Login with Deriv
+async function loginWithDeriv() {
+  const codeVerifier = await generateCodeVerifier();
+  const codeChallenge = await generateCodeChallenge(codeVerifier);
+  const state = Math.random().toString(36).substring(2);
+
+  sessionStorage.setItem('pkce_verifier', codeVerifier);
+  sessionStorage.setItem('oauth_state', state);
+
+  const authUrl = `https://auth.deriv.com/oauth2/auth?response_type=code&client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=trade&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256`;
+  window.location.href = authUrl;
+}
+
+// Handle Callback
+async function handleOAuthCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const state = params.get('state');
+
+  if (!code) return;
+  if (state !== sessionStorage.getItem('oauth_state')) {
+    log('Security error: State mismatch', 'lerr');
+    return;
+  }
+
+  const verifier = sessionStorage.getItem('pkce_verifier');
+
+  const res = await fetch('https://auth.deriv.com/oauth2/token', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: CLIENT_ID,
+      code: code,
+      code_verifier: verifier,
+      redirect_uri: REDIRECT_URI
+    })
+  });
+
+  const data = await res.json();
+  if (data.access_token) {
+    accessToken = data.access_token;
+    log('✅ Successfully logged in with Deriv!', 'lok');
+    document.getElementById('login-btn').style.display = 'none';
+    document.getElementById('logout-btn').style.display = 'block';
+    getOTPAndConnect();
+  } else {
+    log('Failed to get access token: ' + (data.error_description || data.error), 'lerr');
+  }
+}
+
+// OTP + WebSocket Connection
+async function getOTPAndConnect() {
+  try {
+    const res = await fetch('https://api.derivws.com/trading/v1/options/accounts/0/otp', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    const data = await res.json();
+    if (data.otp) {
+      log('OTP received → Connecting WebSocket...', 'linf');
+      connectWebSocket(data.otp);
+    } else {
+      log('Failed to get OTP', 'lerr');
+    }
+  } catch(e) {
+    log('OTP request failed: ' + e.message, 'lerr');
+  }
+}
+
+function connectWebSocket(otp) {
+  ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=1089&token=${otp}`);
+
+  ws.onopen = () => {
+    log('✅ WebSocket Connected Successfully', 'lok');
+    connected = true;
+    setConnBadge('live');
+    setButtons(true);
+
+    const symbol = document.getElementById('symbol').value;
+    ws.send(JSON.stringify({ ticks: symbol, subscribe: 1, req_id: reqId++ }));
+    ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: reqId++ }));
+  };
+
+  ws.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch(_) { return; }
+    if (msg.msg_type === 'pong') return;
+    handleMsg(msg);
+  };
+
+  ws.onclose = () => { log('WebSocket closed', 'lerr'); resetAll(); };
+}
+
+// Trading Logic (from your original code)
+function handleMsg(msg) {
+  if (msg.error) {
+    log(`Error (${msg.msg_type}): ${msg.error.message}`, 'lerr');
+    return;
+  }
+  if (msg.msg_type === 'tick') onTick(msg.tick);
+  else if (msg.msg_type === 'balance') onBalance(msg.balance);
+  else if (msg.msg_type === 'buy') onBuy(msg.buy);
+  else if (msg.msg_type === 'proposal_open_contract') onContract(msg.proposal_open_contract);
+}
+
+function onTick(tick) {
+  if (!tick?.quote) return;
+  const digit = Math.floor(parseFloat(tick.quote) * 100) % 10;
+  digits.push(digit);
+  if (digits.length > 10) digits.shift();
+  renderSignal();
+}
+
+function renderSignal() {
+  const row = document.getElementById('digit-row');
+  row.innerHTML = '';
+  digits.forEach((d,i) => {
+    const box = document.createElement('div');
+    box.className = `dbox ${d%2===0?'even':'odd'} ${i===digits.length-1?'new':''}`;
+    box.textContent = d;
+    row.appendChild(box);
+  });
+
+  if (digits.length < 3) return;
+
+  const evenCnt = digits.filter(d => d % 2 === 0).length;
+  const oddCnt = digits.length - evenCnt;
+  const ep = Math.round(evenCnt / digits.length * 100);
+  const op = Math.round(oddCnt / digits.length * 100);
+
+  document.getElementById('bar-even').style.width = ep + '%';
+  document.getElementById('bar-odd').style.width = op + '%';
+  document.getElementById('pct-even').textContent = ep + '%';
+  document.getElementById('pct-odd').textContent = op + '%';
+
+  const thr = parseInt(document.getElementById('threshold').value) || 60;
+  if (ep >= thr && autoTrading && !tradeActive) placeTrade('DIGITEVEN');
+  else if (op >= thr && autoTrading && !tradeActive) placeTrade('DIGITODD');
+}
+
+function placeTrade(type) {
+  if (!connected || tradeActive) return;
+  const stake = parseFloat(document.getElementById('stake').value) || 1;
+  const duration = parseInt(document.getElementById('duration').value) || 5;
+  const symbol = document.getElementById('symbol').value;
+
+  tradeActive = true;
+  log(`Placing ${type} | $${stake} | ${duration}t`, 'linf');
+  playSound('trade');
+
+  ws.send(JSON.stringify({
+    buy: 1,
+    price: stake,
+    parameters: { contract_type: type, symbol: symbol, duration: duration, duration_unit: 't', basis: 'stake', amount: stake, currency: 'USD' },
+    req_id: reqId++
+  }));
+}
+
+function onBuy(buy) {
+  if (!buy?.contract_id) return;
+  log(`Contract opened #${buy.contract_id}`, 'lok');
+  ws.send(JSON.stringify({ proposal_open_contract: 1, subscribe: 1, contract_id: buy.contract_id, req_id: reqId++ }));
+}
+
+function onContract(c) {
+  if (c.profit === undefined) return;
+  const profit = parseFloat(c.profit);
+  if (profit > 0) {
+    wins++; document.getElementById('m-wins').textContent = wins;
+    playSound('win');
+    log(`WIN +$${profit.toFixed(2)}`, 'lok');
+  } else {
+    losses++; document.getElementById('m-losses').textContent = losses;
+    playSound('loss');
+    log(`LOSS -$${Math.abs(profit).toFixed(2)}`, 'lerr');
+  }
+  pnl += profit;
+  document.getElementById('m-pnl').textContent = (pnl >= 0 ? '+' : '') + pnl.toFixed(2);
+  totalTrades++;
+  document.getElementById('m-total').textContent = totalTrades;
+  tradeActive = false;
+}
+
+function onBalance(b) {
+  if (b.balance) document.getElementById('m-bal').textContent = '$' + parseFloat(b.balance).toFixed(2);
+}
+
+function startAuto() {
+  autoTrading = true;
+  setConnBadge('trading');
+  document.getElementById('btn-auto-start').disabled = true;
+  document.getElementById('btn-auto-stop').disabled = false;
+  document.getElementById('auto-status').textContent = 'Auto-trade: ON';
+  document.getElementById('auto-status').className = 'auto-status on';
+  log('Auto-trading started', 'linf');
+}
+
+function stopAuto() {
+  autoTrading = false;
+  setConnBadge('live');
+  document.getElementById('btn-auto-start').disabled = false;
+  document.getElementById('btn-auto-stop').disabled = true;
+  document.getElementById('auto-status').textContent = 'Auto-trade: OFF';
+  document.getElementById('auto-status').className = 'auto-status';
+  log('Auto-trading stopped', 'lneu');
+}
+
+function resetAll() {
+  connected = autoTrading = tradeActive = false;
+  setConnBadge('');
+  setButtons(false);
+}
+
+// Initialize
+function init() {
+  document.getElementById('login-btn').addEventListener('click', loginWithDeriv);
+  document.getElementById('logout-btn').addEventListener('click', () => location.reload());
+  document.getElementById('btn-even').addEventListener('click', () => placeTrade('DIGITEVEN'));
+  document.getElementById('btn-odd').addEventListener('click', () => placeTrade('DIGITODD'));
+  document.getElementById('btn-auto-start').addEventListener('click', startAuto);
+  document.getElementById('btn-auto-stop').addEventListener('click', stopAuto);
+
+  if (window.location.pathname.includes('/callback')) {
+    handleOAuthCallback();
+  } else {
+    log('Click "Login with Deriv" to start trading', 'lneu');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
